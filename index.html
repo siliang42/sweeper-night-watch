@@ -317,7 +317,7 @@ const comboEl=$('combo'),msgEl=$('msg'),bossBar=$('bossbar'),bossFill=$('boss-fi
 const intro=$('intro'),result=$('result');
 const MONK_HOME={x:68,y:LANE_Y[4]+2};
 const MONK_ZONE={x0:38,x1:252,y0:LANE_Y[0]+2,y1:LANE_Y[4]+8};
-const monk={x:MONK_HOME.x,y:MONK_HOME.y,tx:MONK_HOME.x,ty:MONK_HOME.y,vx:0,vy:0,face:1,walk:0,attack:0,attackDir:-0.4,hurt:0,shield:0,dustT:0};
+const monk={x:MONK_HOME.x,y:MONK_HOME.y,tx:MONK_HOME.x,ty:MONK_HOME.y,vx:0,vy:0,face:1,walk:0,attack:0,attackDir:-0.4,hurt:0,shield:0,dustT:0,inactive:0,idleT:0.55,idleDir:1,ambientT:0,idleSwing:0};
 const pointer={x:MONK_HOME.x,y:MONK_HOME.y,inside:false,mouse:false};
 const mfx=[];
 let G=null,last=0,raf=0,cardURL='',lastResult=null;
@@ -351,7 +351,7 @@ function newGame(){
      message:'',messageT:0,shake:0,running:true,ended:false,resumeDelay:0,defeated:0,hits:0,misses:0,
      timeNow:0,result:null};
   monk.x=MONK_HOME.x; monk.y=MONK_HOME.y; monk.tx=MONK_HOME.x; monk.ty=MONK_HOME.y; monk.vx=0; monk.vy=0;
-  monk.face=1; monk.walk=0; monk.attack=0; monk.attackDir=-0.4; monk.hurt=0; monk.shield=0; monk.dustT=0; mfx.length=0;
+  monk.face=1; monk.walk=0; monk.attack=0; monk.attackDir=-0.4; monk.hurt=0; monk.shield=0; monk.dustT=0; monk.inactive=0; monk.idleT=0.55; monk.idleDir=1; monk.ambientT=0; monk.idleSwing=0; mfx.length=0;
   return G;
 }
 function comboMult(){ return 1+Math.min(4,Math.floor(G.combo/5)); }
@@ -671,10 +671,25 @@ function drawBackground(c,t){
   c.restore();
 }
 
+function triggerIdleSweep(){
+  if(!G||!G.running||G.ended) return;
+  const dir=monk.idleDir||1;
+  const reach=46+Math.random()*16;
+  const tx=monk.x+dir*reach*0.92;
+  const ty=monk.y+14+(Math.random()-0.5)*8;
+  const ox=monk.x, oy=monk.y-20;
+  monk.attack=1; monk.idleSwing=1;
+  monk.attackDir=Math.atan2(ty-oy,tx-ox); monk.face=dir;
+  G.effects.push({x:(ox+tx)/2,y:(oy+ty)/2,type:'sweep',color:'#ffd98a',t:0,life:0.32,seed:Math.random()*6.28,x0:ox,y0:oy,x1:tx,y1:ty,idle:true});
+  for(let i=0;i<5;i++){
+    mfx.push({type:i<2?'dust':'mote',x:tx+(Math.random()-0.5)*12,y:ty+12+(Math.random()-0.5)*5,vx:-dir*(10+Math.random()*20)+(Math.random()-0.5)*10,vy:-5-Math.random()*11,t:0,life:0.45+Math.random()*0.35,seed:Math.random()*6.28});
+  }
+  monk.idleDir=Math.random()<0.45?-dir:dir;
+}
 function triggerMonkSwing(tx,ty){
   const ox=monk.x, oy=monk.y-22;
   const dx=tx-ox, dy=ty-oy;
-  monk.attack=1;
+  monk.attack=1; monk.idleSwing=0;
   monk.attackDir=Math.atan2(dy,dx);
   monk.face=dx>=0?1:-1;
   if(G&&G.running){
@@ -722,6 +737,24 @@ function updateMonk(dt){
     monk.dustT=0.07;
     mfx.push({type:'dust',x:monk.x-7*monk.face+(Math.random()-0.5)*8,y:monk.y+15+(Math.random()-0.5)*4,vx:-monk.vx*0.12+(Math.random()-0.5)*14,vy:-8-Math.random()*12,t:0,life:0.42+Math.random()*0.16,seed:Math.random()*6.28});
   }
+  // idle sweeping: no pointer motion / tap for a beat -> keep sweeping the floor with dust
+  monk.inactive+=dt;
+  const calm=sp<26 && monk.attack<=0 && monk.hurt<=0 && monk.shield<=0;
+  if(G&&G.running&&!G.ended&&calm&&monk.inactive>0.85){
+    monk.idleT-=dt; monk.ambientT-=dt;
+    if(monk.idleT<=0){
+      triggerIdleSweep();
+      monk.idleT=0.95+Math.random()*0.45;
+    }
+    if(monk.ambientT<=0){
+      monk.ambientT=0.17;
+      const dir=monk.face;
+      mfx.push({type:'mote',x:monk.x+dir*(16+Math.random()*8),y:monk.y+10+(Math.random()-0.5)*8,vx:-dir*(4+Math.random()*8)+(Math.random()-0.5)*6,vy:-6-Math.random()*10,t:0,life:0.55+Math.random()*0.4,seed:Math.random()*6.28});
+    }
+  } else {
+    monk.idleT=Math.min(monk.idleT,0.45);
+    monk.ambientT=Math.min(monk.ambientT,0.12);
+  }
   if(monk.attack>0) monk.attack=Math.max(0,monk.attack-dt*5.2);
   if(monk.hurt>0) monk.hurt=Math.max(0,monk.hurt-dt*3.2);
   if(monk.shield>0) monk.shield=Math.max(0,monk.shield-dt*1.15);
@@ -746,7 +779,7 @@ function drawMonk(c,x,y,t){
   const squash=moving?Math.sin(ph*2)*0.028:Math.sin(t*2.2)*0.012;
   const sx=monk.face*(1-squash)*(1-air*0.05);
   const sy=(1+squash)*(1+air*0.07);
-  const lunge=air*9;
+  const lunge=air*(monk.idleSwing?4.5:9);
   const px=x+Math.cos(monk.attackDir)*lunge-Math.cos(monk.attackDir)*hurtE*8;
   const py=y+Math.sin(monk.attackDir)*lunge*0.55-air*3+hurtE*3;
   // ground shadow
@@ -1013,6 +1046,9 @@ function drawMonkFx(c){
       const r=2.6+k*2.6;
       c.beginPath(); for(let q=0;q<8;q++){ const a=q/8*6.28, rr2=q%2?r*0.3:r; const px=Math.cos(a)*rr2, py=Math.sin(a)*rr2; q?c.lineTo(px,py):c.moveTo(px,py); } c.closePath(); c.fill();
       c.restore();
+    } else if(p.type==='mote'){
+      c.save(); c.globalAlpha=(1-k)*0.62; c.fillStyle='#ffe2b0';
+      c.beginPath(); c.arc(p.x,p.y,0.8+k*1.15,0,6.28); c.fill(); c.restore();
     }
   }
 }
@@ -1221,16 +1257,18 @@ cv.addEventListener('pointerdown',function(e){
   e.preventDefault();
   const p=pointerToCanvas(e);
   pointer.x=p.x; pointer.y=p.y; pointer.inside=true; pointer.mouse=e.pointerType!=='touch';
+  monk.inactive=0; monk.idleT=Math.min(monk.idleT,0.45);
   if(pointer.mouse&&G&&G.running) cv.style.cursor='none';
   onTap(p.x,p.y);
 },{passive:false});
 cv.addEventListener('pointermove',function(e){
   const p=pointerToCanvas(e);
   pointer.x=p.x; pointer.y=p.y; pointer.inside=true; pointer.mouse=e.pointerType!=='touch';
+  monk.inactive=0; monk.idleT=Math.min(monk.idleT,0.45);
   cv.style.cursor=(pointer.mouse&&G&&G.running)?'none':'';
 },{passive:true});
-cv.addEventListener('pointerleave',function(){ pointer.inside=false; pointer.mouse=false; cv.style.cursor=''; });
-cv.addEventListener('pointercancel',function(){ pointer.inside=false; pointer.mouse=false; });
+cv.addEventListener('pointerleave',function(){ pointer.inside=false; pointer.mouse=false; monk.inactive=0; monk.idleT=Math.min(monk.idleT,0.45); cv.style.cursor=''; });
+cv.addEventListener('pointercancel',function(){ pointer.inside=false; pointer.mouse=false; monk.inactive=0; monk.idleT=Math.min(monk.idleT,0.45); });
 cv.addEventListener('contextmenu',function(e){e.preventDefault();});
 
 $('btn-start').addEventListener('click',startGame);
@@ -1268,8 +1306,9 @@ window.__sweeper={
   bossPos:bossPos,
   laneY:LANE_Y.slice(),
   setBooks:function(n){ if(G){ G.books=Math.max(0,Math.min(3,n|0)); updateHud(); } },
-  monk:function(){ return {x:monk.x,y:monk.y,tx:monk.tx,ty:monk.ty,vx:monk.vx,vy:monk.vy,face:monk.face,walk:monk.walk,attack:monk.attack,hurt:monk.hurt,shield:monk.shield}; },
-  setPointer:function(x,y,inside){ pointer.x=x; pointer.y=y; pointer.inside=inside!==false; pointer.mouse=true; },
+  monk:function(){ return {x:monk.x,y:monk.y,tx:monk.tx,ty:monk.ty,vx:monk.vx,vy:monk.vy,face:monk.face,walk:monk.walk,attack:monk.attack,hurt:monk.hurt,shield:monk.shield,inactive:monk.inactive,idleT:monk.idleT,idleSwing:monk.idleSwing}; },
+  fx:function(){ return {mfx:mfx.length,effects:G?G.effects.length:0}; },
+  setPointer:function(x,y,inside){ pointer.x=x; pointer.y=y; pointer.inside=inside!==false; pointer.mouse=true; monk.inactive=0; monk.idleT=Math.min(monk.idleT,0.45); },
   spawn:function(kind,lane,x){
     if(!G) return;
     kind=kind||'thief'; lane=lane==null?2:lane;
