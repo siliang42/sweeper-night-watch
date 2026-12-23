@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f1622">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>藏经阁守夜 · 扫地僧</title>
+<style>
+:root{
+  --paper:#f3eddf;--card:#fffbf1;--ink:#191714;--coral:#ff5a36;--cobalt:#2947ff;
+  --lime:#c9f24d;--sun:#ffc83d;--teal:#17a398;--purple:#7a5cff;--muted:#6e675b;
+  --night:#0f1622;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:#080d14;color:var(--ink);overscroll-behavior:none;touch-action:manipulation;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-user-select:none;user-select:none;display:flex;justify-content:center;
+}
+#app{position:relative;width:100%;max-width:440px;min-height:100dvh;background:var(--night);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:9px 10px 7px;background:#0c121c;border-bottom:2px solid #1e2938;position:relative;z-index:5}
+.seal{width:32px;height:32px;border-radius:9px;background:var(--coral);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;border:2px solid #ffd9cc;flex:none;transform:rotate(-4deg)}
+.brand b{display:block;font-size:15px;font-weight:900;color:#fff5e6;letter-spacing:.02em;line-height:1.1}
+.brand small{display:block;font-size:10px;color:#8b97a8;font-weight:700;margin-top:1px}
+.hud{margin-left:auto;display:flex;gap:5px;align-items:center}
+.pill{background:#182231;border:1.5px solid #2a3a50;border-radius:999px;padding:5px 8px;font-size:11px;font-weight:800;color:#aeb9c9;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.pill b{font-size:14px;color:#fff5e6;font-variant-numeric:tabular-nums;line-height:1}
+.pill.time b{color:var(--sun)}
+.pill.books b{color:#ff8d70}
+.pill.score b{color:var(--lime)}
+#stage{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+#combo{position:absolute;left:50%;top:8px;transform:translateX(-50%) scale(1);background:var(--sun);border:2px solid var(--ink);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:900;box-shadow:2px 2px 0 var(--ink);opacity:0;transition:opacity .15s;pointer-events:none;z-index:4}
+#combo.on{opacity:1}
+#combo.pop{animation:pop .22s ease-out}
+@keyframes pop{0%{transform:translateX(-50%) scale(1.35)}100%{transform:translateX(-50%) scale(1)}}
+#msg{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:rgba(12,18,28,.92);border:1.5px solid var(--sun);color:#fff3d6;font-size:12px;font-weight:800;padding:5px 12px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:4;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+#msg.on{opacity:1}
+#msg.low{top:88px}
+#bossbar{position:absolute;left:50%;top:38px;transform:translateX(-50%);width:74%;background:rgba(12,18,28,.93);border:2px solid var(--coral);border-radius:12px;padding:5px 8px 6px;display:none;z-index:4;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+#bossbar.on{display:block}
+#bossbar .bl{display:flex;justify-content:space-between;font-size:11px;font-weight:900;color:#ffd9cc;margin-bottom:3px}
+#bossbar .bl span:last-child{color:var(--sun)}
+#bossbar .bt{height:7px;border-radius:99px;background:#31141a;overflow:hidden}
+#bossbar .bf{height:100%;width:100%;background:linear-gradient(90deg,var(--coral),var(--sun));border-radius:99px;transition:width .12s}
+footer{padding:6px 12px max(8px,env(safe-area-inset-bottom));font-size:10.5px;color:#728096;text-align:center;font-weight:600;background:#0c121c;border-top:1px solid #18222f;line-height:1.35}
+
+/* ---------- overlays ---------- */
+.overlay{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px 14px;background:rgba(7,11,17,.82);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow-y:auto}
+.overlay.hidden{display:none}
+.sheet{width:100%;max-width:372px;background:var(--paper);border:3px solid var(--ink);border-radius:22px;box-shadow:6px 6px 0 rgba(0,0,0,.55);padding:20px 18px 18px;position:relative;max-height:calc(100dvh - 28px);overflow-y:auto}
+.sheet::before{content:"";position:absolute;inset:0;border-radius:19px;pointer-events:none;background-image:radial-gradient(rgba(25,23,20,.12) 1px,transparent 1.5px);background-size:14px 14px;opacity:.6}
+.sheet>*{position:relative}
+.kicker{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.16em;color:#fff;background:var(--coral);padding:3px 9px;border-radius:6px;transform:rotate(-2deg);border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+.sheet h1{font-size:31px;line-height:1.08;font-weight:900;letter-spacing:-.02em;margin:10px 0 2px}
+.sheet h1 em{font-style:normal;color:var(--coral)}
+.sheet .sub{font-size:13.5px;font-weight:800;color:var(--muted);margin-top:2px}
+.story{margin-top:12px;font-size:13px;line-height:1.72;font-weight:600;color:#2c2822}
+.story b{background:linear-gradient(transparent 55%,rgba(255,200,61,.75) 55%);font-weight:900}
+.rules{list-style:none;margin-top:12px;display:flex;flex-direction:column;gap:7px}
+.rules li{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;font-weight:700;color:#2c2822;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:7px 9px}
+.rules .n{flex:none;width:20px;height:20px;border-radius:6px;background:var(--ink);color:var(--sun);font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.rules li b{font-weight:900}
+.meta-row{display:flex;gap:8px;margin-top:12px}
+.meta{flex:1;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:8px 9px;text-align:center}
+.meta b{display:block;font-size:19px;font-weight:900;line-height:1}
+.meta span{display:block;font-size:10px;font-weight:800;color:var(--muted);margin-top:2px}
+.btn{width:100%;margin-top:14px;border:2.5px solid var(--ink);border-radius:14px;background:var(--coral);color:#fff;font-family:inherit;font-size:16px;font-weight:900;padding:13px 14px;cursor:pointer;box-shadow:4px 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;letter-spacing:.02em}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.btn.alt{background:var(--card);color:var(--ink);margin-top:9px}
+.btn.lime{background:var(--lime);color:var(--ink)}
+.fine{margin-top:10px;font-size:9.5px;line-height:1.5;color:var(--muted);font-weight:600;text-align:center}
+.rank-badge{display:inline-block;margin-top:8px;font-size:12px;font-weight:900;border:2px solid var(--ink);border-radius:999px;padding:5px 12px;box-shadow:2px 2px 0 var(--ink)}
+.rank-title{font-size:32px;font-weight:900;letter-spacing:-.02em;line-height:1.1;margin-top:10px}
+.result-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:12px}
+.result-grid .meta{padding:9px 4px}
+.result-grid .meta b{font-size:22px}
+.result-note{margin-top:10px;font-size:12.5px;font-weight:700;color:#2c2822;line-height:1.6;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:9px 10px}
+.result-note b{font-weight:900}
+#cardmodal{position:absolute;inset:0;z-index:40;background:rgba(7,11,17,.9);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;overflow-y:auto}
+#cardmodal.on{display:flex}
+#cardmodal img{width:auto;max-width:82%;max-height:66dvh;border:3px solid var(--ink);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);background:#f3eddf}
+#cardmodal .row{display:flex;gap:8px;width:100%;max-width:300px}
+#cardmodal .btn{margin-top:0;font-size:14px;padding:11px 8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="seal">禅</div>
+    <div class="brand"><b>藏经阁守夜</b><small>扫地僧 · 60 秒守经</small></div>
+    <div class="hud">
+      <div class="pill time">⏱<b id="hud-time">60</b></div>
+      <div class="pill books">经<b id="hud-books">3</b></div>
+      <div class="pill score">分<b id="hud-score">0</b></div>
+    </div>
+  </header>
+  <div id="stage">
+    <canvas id="cv" aria-label="藏经阁守夜游戏画面"></canvas>
+    <div id="combo">连击</div>
+    <div id="msg"></div>
+    <div id="bossbar">
+      <div class="bl"><span>吐蕃国师 · 鸠摩智</span><span id="boss-time">14s</span></div>
+      <div class="bt"><div class="bf" id="boss-fill"></div></div>
+    </div>
+  </div>
+  <footer>点按偷经贼 · 扫帚气劲击退 &nbsp;|&nbsp; 第 40 秒国师亲至 &nbsp;|&nbsp; 离线可玩 · 原创矢量绘制</footer>
+
+  <div class="overlay" id="intro">
+    <div class="sheet">
+      <span class="kicker">国风武侠 · 轻交互</span>
+      <h1>藏经阁<em>守夜</em></h1>
+      <div class="sub">扫地僧 · 一把扫帚 · 六十秒</div>
+      <p class="story">夜半，藏经阁的香火快烧尽了。几个偷经贼摸黑上楼，<b>窗外还有一道火焰刀气逼近</b>——你只有一把旧扫帚，和一双看穿一切的眼睛。</p>
+      <ul class="rules">
+        <li><span class="n">1</span><span><b>点按偷经贼</b>：扫帚气劲扫过去，连击越高得分倍率越高。</span></li>
+        <li><span class="n">2</span><span><b>别让贼摸到书架</b>：经书一共 3 卷，被偷光就提前收工。</span></li>
+        <li><span class="n">3</span><span><b>第 40 秒国师亲至</b>：14 秒内连点 9 下把他请出去，护经还送 +300 分。</span></li>
+      </ul>
+      <div class="meta-row">
+        <div class="meta"><b id="best-intro">0</b><span>本机最高分</span></div>
+        <div class="meta"><b>60s</b><span>一局时长</span></div>
+        <div class="meta"><b>3 卷</b><span>经书底线</span></div>
+      </div>
+      <button class="btn" id="btn-start">拿起扫帚 · 开始守夜</button>
+      <p class="fine">原创矢量角色与玩法 · 不联网、不收集个人信息 · 虚拟演绎请勿模仿动作 · 角色名号仅供同人娱乐，正式申请与商用请替换为原创名号</p>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="result">
+    <div class="sheet">
+      <span class="kicker" id="res-kicker">守夜结算</span>
+      <div class="rank-title" id="res-title">藏经阁守夜人</div>
+      <span class="rank-badge" id="res-badge">本局头衔</span>
+      <div class="result-grid">
+        <div class="meta"><b id="res-score">0</b><span>总分</span></div>
+        <div class="meta"><b id="res-books">3</b><span>护住经书</span></div>
+        <div class="meta"><b id="res-combo">0</b><span>最高连击</span></div>
+      </div>
+      <p class="result-note" id="res-note">经书一本没少，香火续到天亮。</p>
+      <button class="btn lime" id="btn-card">生成成绩卡</button>
+      <button class="btn alt" id="btn-again">再守一夜</button>
+    </div>
+  </div>
+
+  <div id="cardmodal">
+    <img id="cardimg" alt="成绩卡">
+    <div class="row">
+      <button class="btn lime" id="btn-save">保存图片</button>
+      <button class="btn alt" id="btn-closecard">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const W=390,H=580,LANE_TOP=100,LANE_H=88,LANE_N=5;
+const LANE_Y=[]; for(let i=0;i<LANE_N;i++) LANE_Y.push(LANE_TOP+LANE_H*i+LANE_H/2);
+const TOTAL=60,BOSS_AT=40,BOSS_TIME=14,BOSS_HP=9,SHELF_X=96;
+const COL={paper:'#f3eddf',card:'#fffbf1',ink:'#191714',coral:'#ff5a36',cobalt:'#2947ff',lime:'#c9f24d',sun:'#ffc83d',teal:'#17a398',purple:'#7a5cff',muted:'#6e675b'};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const hudTime=$('hud-time'),hudBooks=$('hud-books'),hudScore=$('hud-score');
+const comboEl=$('combo'),msgEl=$('msg'),bossBar=$('bossbar'),bossFill=$('boss-fill'),bossTime=$('boss-time');
+const intro=$('intro'),result=$('result');
+let G=null,last=0,raf=0,cardURL='',lastResult=null;
+let AC=null;
+
+function rr(c,x,y,w,h,r){ if(c.roundRect){c.beginPath();c.roundRect(x,y,w,h,r);return;} const q=Math.min(r,w/2,h/2); c.beginPath(); c.moveTo(x+q,y); c.arcTo(x+w,y,x+w,y+h,q); c.arcTo(x+w,y+h,x,y+h,q); c.arcTo(x,y+h,x,y,q); c.arcTo(x,y,x+w,y,q); c.closePath(); }
+function fillRR(c,x,y,w,h,r,fill,stroke,lw){ rr(c,x,y,w,h,r); if(fill){c.fillStyle=fill;c.fill();} if(stroke){c.strokeStyle=stroke;c.lineWidth=lw||1.5;c.stroke();} }
+function beep(freq,dur,type,vol){
+  try{
+    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'triangle'; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.045,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+(dur||0.08));
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+(dur||0.08)+0.01);
+  }catch(e){}
+}
+
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,2.5);
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+
+function bestScore(){ try{return parseInt(localStorage.getItem('wuxia_sweeper_best')||'0',10)||0;}catch(e){return 0;} }
+function saveBest(v){ try{ localStorage.setItem('wuxia_sweeper_best',String(v)); }catch(e){} }
+
+function newGame(){
+  G={elapsed:0,score:0,books:3,combo:0,maxCombo:0,spawnTimer:0.35,laneLast:-1,thieves:[],effects:[],popups:[],
+     bossActive:false,bossSpawned:false,bossDefeated:false,bossEscaped:false,bossHp:0,bossTimer:0,bossFlash:0,
+     message:'',messageT:0,shake:0,running:true,ended:false,resumeDelay:0,defeated:0,hits:0,misses:0,
+     timeNow:0,result:null};
+  return G;
+}
+function comboMult(){ return 1+Math.min(4,Math.floor(G.combo/5)); }
+
+function setMsg(t,dur){ if(!G) return; G.message=t; G.messageT=dur||1.6; msgEl.textContent=t; msgEl.classList.add('on'); }
+function updateHud(){
+  if(!G) return;
+  hudTime.textContent=String(Math.max(0,Math.ceil(TOTAL-G.elapsed)));
+  hudBooks.textContent=String(G.books);
+  hudScore.textContent=String(G.score);
+  if(G.combo>=2){
+    const m=comboMult();
+    comboEl.textContent='连击 '+G.combo+(m>1?' · ×'+m:'');
+    comboEl.classList.add('on');
+  } else comboEl.classList.remove('on');
+  msgEl.classList.toggle('low',!!G.bossActive);
+  if(G.bossActive){
+    bossBar.classList.add('on');
+    bossFill.style.width=Math.max(0,G.bossHp/BOSS_HP*100)+'%';
+    bossTime.textContent=Math.max(0,Math.ceil(G.bossTimer))+'s';
+  } else bossBar.classList.remove('on');
+}
+function popText(x,y,text,color,size){
+  G.popups.push({x,y,text,color:color||'#ffc83d',size:size||14,t:0,life:0.75});
+}
+function addEffect(x,y,type,color){
+  G.effects.push({x,y,type:type,color:color||'#ffc83d',t:0,life:type==='ko'?0.5:0.34,seed:Math.random()*6.28});
+}
+
+function spawnThief(){
+  let lane=Math.floor(Math.random()*LANE_N);
+  if(lane===G.laneLast) lane=(lane+1+Math.floor(Math.random()*(LANE_N-1)))%LANE_N;
+  G.laneLast=lane;
+  const r=Math.random(); let kind='thief';
+  if(G.elapsed>16 && r<0.2) kind='tank';
+  else if(G.elapsed>6 && r<0.5) kind='fast';
+  const cfg={
+    thief:{hp:1,speed:30+Math.min(13,G.elapsed*0.22),r:17,sc:10},
+    fast:{hp:1,speed:52+Math.min(16,G.elapsed*0.28),r:15,sc:15},
+    tank:{hp:3,speed:22+Math.min(8,G.elapsed*0.14),r:22,sc:25}
+  }[kind];
+  G.thieves.push({lane:lane,x:W+26,y:LANE_Y[lane],kind:kind,hp:cfg.hp,maxHp:cfg.hp,speed:cfg.speed,r:cfg.r,sc:cfg.sc,flash:0,t:Math.random()*6,dead:false});
+}
+
+function breach(t){
+  G.books=Math.max(0,G.books-1);
+  G.combo=0;
+  G.shake=10;
+  addEffect(84,t.y,'miss','#ff5a36');
+  popText(96,t.y-22,'经书 -1','#ff7b5e',15);
+  setMsg('经书被偷走一卷！',1.4);
+  beep(120,0.22,'sawtooth',0.06);
+  updateHud();
+  if(G.books<=0) endGame('books');
+}
+
+function hitThief(t){
+  const m=comboMult();
+  t.hp-=1; t.flash=1; G.hits++;
+  G.combo++; if(G.combo>G.maxCombo) G.maxCombo=G.combo;
+  const gain=5*m;
+  G.score+=gain;
+  addEffect(t.x,t.y,'hit','#ffc83d');
+  popText(t.x,t.y-24,'+'+gain,'#ffc83d',13);
+  G.shake=Math.max(G.shake,3);
+  beep(520+Math.min(400,G.combo*18),0.05,'triangle',0.04);
+  if(t.hp<=0){
+    t.dead=true; G.defeated++;
+    const bonus=t.sc*m;
+    G.score+=bonus;
+    popText(t.x,t.y-44,'+' + bonus,'#c9f24d',16);
+    addEffect(t.x,t.y,'ko','#c9f24d');
+    G.shake=Math.max(G.shake,5);
+    beep(760,0.09,'square',0.035);
+  }
+  updateHud();
+}
+
+function bossPos(){ return {x:W-78,y:LANE_Y[2]}; }
+function spawnBoss(){
+  G.bossSpawned=true; G.bossActive=true; G.bossHp=BOSS_HP; G.bossTimer=BOSS_TIME; G.bossFlash=0;
+  G.shake=8;
+  setMsg('吐蕃国师亲至！连点 9 下送他出门',2.2);
+  beep(160,0.35,'sawtooth',0.06);
+  updateHud();
+}
+function hitBoss(){
+  if(!G.bossActive) return;
+  const m=comboMult(), bp=bossPos();
+  G.bossHp-=1; G.bossFlash=1; G.hits++;
+  G.combo++; if(G.combo>G.maxCombo) G.maxCombo=G.combo;
+  const gain=8*m; G.score+=gain;
+  addEffect(bp.x,bp.y,'hit','#ff5a36');
+  popText(bp.x,bp.y-46,'+'+gain,'#ffc83d',14);
+  G.shake=Math.max(G.shake,5);
+  beep(420+G.bossHp*30,0.06,'triangle',0.045);
+  if(G.bossHp<=0){
+    G.bossActive=false; G.bossDefeated=true;
+    G.score+=300;
+    if(G.books<3) G.books+=1;
+    G.resumeDelay=1.3;
+    G.shake=13;
+    addEffect(bp.x,bp.y,'ko','#ffc83d');
+    popText(bp.x,bp.y-64,'一帚定乾坤 +300','#c9f24d',17);
+    setMsg('一帚定乾坤！护经成功，经书 +1',2.2);
+    beep(880,0.22,'square',0.05);
+  }
+  updateHud();
+}
+function bossEscape(){
+  G.bossActive=false; G.bossEscaped=true;
+  G.books=Math.max(0,G.books-2);
+  G.combo=0; G.resumeDelay=1.4; G.shake=14;
+  setMsg('火焰刀掠走两卷经书！',1.8);
+  popText(bossPos().x-30,LANE_Y[2]-40,'经书 -2','#ff7b5e',16);
+  beep(100,0.3,'sawtooth',0.07);
+  updateHud();
+  if(G.books<=0) endGame('books');
+}
+
+function onTap(px,py){
+  if(!G||!G.running||G.ended) return;
+  if(G.bossActive){
+    const bp=bossPos();
+    if(Math.hypot(px-bp.x,py-bp.y)<64){ hitBoss(); return; }
+  }
+  let best=null,bd=1e9;
+  for(const t of G.thieves){
+    if(t.dead) continue;
+    const d=Math.hypot(px-t.x,py-(t.y-4));
+    if(d<t.r+26 && d<bd){ bd=d; best=t; }
+  }
+  if(best){ hitThief(best); }
+  else{
+    G.combo=0; G.misses++;
+    addEffect(px,py,'miss','#8b97a8');
+    popText(px,py-6,'扑空','#9aa4b2',12);
+    updateHud();
+  }
+}
+
+function rankFor(score){
+  if(score>=600) return {name:'扫地僧本僧',sub:'一帚扫尽天下贼，深藏功与名。',color:COL.lime};
+  if(score>=380) return {name:'达摩院首座',sub:'气墙已成，国师也得绕着走。',color:COL.sun};
+  if(score>=220) return {name:'藏经阁守夜人',sub:'经书一本没少，香火续到天亮。',color:COL.coral};
+  if(score>=100) return {name:'扫地小沙弥',sub:'扫得动落叶，也拦得住小贼。',color:COL.cobalt};
+  return {name:'打盹的小僧',sub:'经书少了几卷，扫帚还没睡醒。',color:'#a89f8c'};
+}
+
+function endGame(reason){
+  if(!G||G.ended) return;
+  G.ended=true; G.running=false;
+  if(G.bossActive){ G.bossActive=false; }
+  bossBar.classList.remove('on');
+  comboEl.classList.remove('on');
+  const rank=rankFor(G.score);
+  const isBest=G.score>bestScore();
+  if(isBest) saveBest(G.score);
+  lastResult={score:G.score,books:G.books,maxCombo:G.maxCombo,defeated:G.defeated,rank:rank,reason:reason,
+    bossDefeated:G.bossDefeated,bossEscaped:G.bossEscaped,isBest:isBest,timeUsed:Math.min(TOTAL,Math.round(G.elapsed))};
+  $('res-kicker').textContent=reason==='books'?'经书失守 · 提前收工':'守夜结算 · 香火到天明';
+  $('res-title').textContent=rank.name;
+  const badge=$('res-badge'); badge.textContent=isBest?'新纪录 · 本机最高分':'本局头衔'; badge.style.background=rank.color;
+  $('res-score').textContent=String(G.score);
+  $('res-books').textContent=G.books+' / 3';
+  $('res-combo').textContent=String(G.maxCombo);
+  let note=rank.sub;
+  if(G.bossDefeated) note+=' 国师被你一帚请出了藏经阁。';
+  else if(G.bossEscaped) note+=' 国师抢走两卷经书，下次别让他靠近窗边。';
+  else if(!G.bossSpawned) note+=' 还没等到国师出场，经书就先失守了。';
+  $('res-note').textContent=note;
+  setTimeout(function(){ if(G&&G.ended){ result.classList.remove('hidden'); } },350);
+}
+
+function update(dt){
+  if(!G||!G.running) return;
+  G.timeNow+=dt; G.elapsed+=dt;
+  if(G.messageT>0){ G.messageT-=dt; if(G.messageT<=0) msgEl.classList.remove('on'); }
+  if(G.shake>0) G.shake=Math.max(0,G.shake-dt*38);
+  if(G.resumeDelay>0) G.resumeDelay=Math.max(0,G.resumeDelay-dt);
+  if(G.elapsed>=TOTAL){ G.elapsed=TOTAL; updateHud(); endGame('time'); return; }
+
+  if(!G.bossSpawned && G.elapsed>=BOSS_AT) spawnBoss();
+
+  if(G.bossActive){
+    G.bossTimer-=dt; G.bossFlash=Math.max(0,G.bossFlash-dt*5);
+    if(G.bossTimer<=0) bossEscape();
+    if(G.ended) return;
+  } else if(G.resumeDelay<=0){
+    G.spawnTimer-=dt;
+    if(G.spawnTimer<=0){
+      if(G.thieves.filter(function(t){return !t.dead;}).length<8) spawnThief();
+      const k=Math.min(1,G.elapsed/55);
+      G.spawnTimer=(1.08-0.5*k)*(0.85+Math.random()*0.35);
+    }
+  }
+
+  for(const t of G.thieves){
+    if(t.dead) continue;
+    t.t+=dt; t.x-=t.speed*dt;
+    if(t.flash>0) t.flash=Math.max(0,t.flash-dt*5);
+    if(t.x<=SHELF_X-10){ t.dead=true; breach(t); if(G.ended) return; }
+  }
+  G.thieves=G.thieves.filter(function(t){return !t.dead;});
+
+  for(const e of G.effects){ e.t+=dt; }
+  G.effects=G.effects.filter(function(e){return e.t<e.life;});
+  for(const p of G.popups){ p.t+=dt; p.y-=28*dt; }
+  G.popups=G.popups.filter(function(p){return p.t<p.life;});
+  updateHud();
+}
+
+/* ---------------- drawing helpers ---------------- */
+function drawBackground(c,t){
+  const g=c.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#0c121c'); g.addColorStop(0.45,'#162233'); g.addColorStop(1,'#0d141f');
+  c.fillStyle=g; c.fillRect(0,0,W,H);
+  // warm lantern glow
+  const lg=c.createRadialGradient(W-42,44,4,W-42,44,190);
+  lg.addColorStop(0,'rgba(255,176,64,.36)'); lg.addColorStop(0.5,'rgba(255,140,50,.10)'); lg.addColorStop(1,'rgba(255,140,50,0)');
+  c.fillStyle=lg; c.fillRect(0,0,W,300);
+  // lantern
+  c.strokeStyle='#3a2c20'; c.lineWidth=2; c.beginPath(); c.moveTo(W-42,0); c.lineTo(W-42,24); c.stroke();
+  c.fillStyle='#ffb347'; rr(c,W-53,24,22,28,7); c.fill();
+  c.fillStyle='#ffd98a'; rr(c,W-48,28,12,20,5); c.fill();
+  c.fillStyle='#c9f24d'; c.fillRect(W-42,52,2,10);
+  // beams
+  c.fillStyle='#2b1f17'; c.fillRect(0,LANE_TOP-8,W,8); c.fillRect(0,LANE_TOP+LANE_H*LANE_N,W,8);
+  // right window glow
+  const wg=c.createLinearGradient(W-46,0,W,0);
+  wg.addColorStop(0,'rgba(255,200,61,0)'); wg.addColorStop(1,'rgba(255,200,61,.10)');
+  c.fillStyle=wg; c.fillRect(W-46,LANE_TOP,46,LANE_H*LANE_N);
+  c.fillStyle='#241a13'; c.fillRect(W-6,LANE_TOP,6,LANE_H*LANE_N);
+  // lanes
+  for(let i=0;i<LANE_N;i++){
+    const y=LANE_TOP+i*LANE_H;
+    c.fillStyle=i%2?'#151e2b':'#192434';
+    c.fillRect(0,y,W,LANE_H);
+    c.strokeStyle='rgba(255,255,255,.05)'; c.lineWidth=1;
+    for(let k=1;k<3;k++){ c.beginPath(); c.moveTo(0,y+k*LANE_H/3); c.lineTo(W,y+k*LANE_H/3); c.stroke(); }
+    if(i>0){ c.strokeStyle='rgba(8,12,18,.7)'; c.lineWidth=2; c.beginPath(); c.moveTo(0,y); c.lineTo(W,y); c.stroke(); }
+  }
+  // shelf column
+  c.fillStyle='#2d2018'; c.fillRect(0,LANE_TOP,84,LANE_H*LANE_N);
+  c.fillStyle='#3d2c20'; c.fillRect(72,LANE_TOP,6,LANE_H*LANE_N);
+  const bookCols=['#ff5a36','#ffc83d','#2947ff','#17a398','#c9f24d','#7a5cff','#e9e0cd','#b56a3a'];
+  for(let i=0;i<LANE_N;i++){
+    const y=LANE_TOP+i*LANE_H;
+    c.fillStyle='#231811'; c.fillRect(4,y+7,64,LANE_H-14);
+    for(let k=0;k<5;k++){
+      if((i*5+k)%4===3) continue;
+      const bh=24+((i*7+k*11)%16), bw=9;
+      const bx=8+k*12, by=y+LANE_H-10-bh;
+      c.fillStyle=bookCols[(i*3+k*2)%bookCols.length];
+      c.globalAlpha=0.85; rr(c,bx,by,bw,bh,2); c.fill(); c.globalAlpha=1;
+      c.fillStyle='rgba(0,0,0,.28)'; c.fillRect(bx+1,by+5,bw-2,2);
+    }
+    c.fillStyle='#4a3627'; c.fillRect(4,y+LANE_H-9,64,5);
+  }
+  // plaque 藏经阁
+  c.save();
+  fillRR(c,6,10,24,58,6,'#7a1f14','#ffb199',1.5);
+  c.fillStyle='#ffe9c2'; c.font='900 13px "PingFang SC","Microsoft YaHei",sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+  ['藏','经','阁'].forEach(function(ch,i){ c.fillText(ch,18,23+i*16); });
+  c.restore();
+}
+
+function drawMonk(c,x,y,t){
+  const bob=Math.sin(t*2.6)*1.4;
+  c.save(); c.translate(x,y+bob);
+  // shadow
+  c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(0,16,20,6,0,0,6.28); c.fill();
+  // robe
+  c.fillStyle='#7f786b'; c.beginPath(); c.moveTo(-16,16); c.quadraticCurveTo(-18,-8,-8,-14); c.lineTo(8,-14); c.quadraticCurveTo(18,-8,16,16); c.closePath(); c.fill();
+  c.fillStyle='#9a9282'; c.beginPath(); c.moveTo(-6,-12); c.lineTo(8,-12); c.lineTo(4,8); c.lineTo(-8,8); c.closePath(); c.fill();
+  // sash
+  c.strokeStyle='#4c463c'; c.lineWidth=3; c.beginPath(); c.moveTo(-12,-2); c.lineTo(11,4); c.stroke();
+  // head
+  c.fillStyle='#f2d6b8'; c.beginPath(); c.arc(0,-24,11,0,6.28); c.fill();
+  c.strokeStyle='#191714'; c.lineWidth=1.6; c.beginPath(); c.arc(0,-24,11,0,6.28); c.stroke();
+  // bald dots
+  c.fillStyle='#c99f7a'; [[-4,-32],[0,-34],[4,-32]].forEach(function(p){c.beginPath();c.arc(p[0],p[1],1.4,0,6.28);c.fill();});
+  // white brows
+  c.strokeStyle='#f6f3ec'; c.lineWidth=2.4; c.lineCap='round';
+  c.beginPath(); c.moveTo(-8,-26); c.quadraticCurveTo(-4,-29,-1,-26); c.stroke();
+  c.beginPath(); c.moveTo(1,-26); c.quadraticCurveTo(4,-29,8,-26); c.stroke();
+  // eyes
+  c.fillStyle='#191714'; [-4,4].forEach(function(ex){c.beginPath();c.arc(ex,-23,1.4,0,6.28);c.fill();});
+  // beard
+  c.fillStyle='#f6f3ec'; c.beginPath(); c.moveTo(-6,-17); c.quadraticCurveTo(0,-9,6,-17); c.quadraticCurveTo(0,-15,-6,-17); c.fill();
+  // broom
+  c.save(); c.translate(16,4); c.rotate(-0.72+Math.sin(t*2.6)*0.04);
+  c.strokeStyle='#b98544'; c.lineWidth=3; c.beginPath(); c.moveTo(0,10); c.lineTo(0,-34); c.stroke();
+  c.fillStyle='#d9b36a'; c.beginPath(); c.moveTo(-8,-34); c.lineTo(8,-34); c.lineTo(11,-52); c.lineTo(-11,-52); c.closePath(); c.fill();
+  c.strokeStyle='#8f6a35'; c.lineWidth=1.2;
+  for(let k=-6;k<=6;k+=4){ c.beginPath(); c.moveTo(k*0.8,-34); c.lineTo(k*1.25,-51); c.stroke(); }
+  c.restore();
+  c.restore();
+}
+
+function drawThief(c,t,time){
+  const col=t.kind==='fast'?{body:'#14857c',dark:'#0d5f59',trim:'#c9f24d'}:t.kind==='tank'?{body:'#59408f',dark:'#3c2b64',trim:'#ffc83d'}:{body:'#334a6e',dark:'#22324d',trim:'#ff5a36'};
+  const bounce=Math.abs(Math.sin(t.t*9))*3;
+  const s=t.kind==='tank'?1.25:t.kind==='fast'?0.92:1;
+  c.save(); c.translate(t.x,t.y-bounce);
+  // shadow
+  c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(0,18*s+bounce,15*s,4.5*s,0,0,6.28); c.fill();
+  // sack
+  if(t.kind!=='fast'){
+    c.fillStyle='#b98a56'; c.strokeStyle='#191714'; c.lineWidth=1.5;
+    c.beginPath(); c.arc(16*s,-6*s,8*s,0,6.28); c.fill(); c.stroke();
+    c.fillStyle='#8f663a'; c.beginPath(); c.arc(19*s,-9*s,2.5*s,0,6.28); c.fill();
+  }
+  // legs
+  const step=Math.sin(t.t*12)*3*s;
+  c.strokeStyle='#191714'; c.lineWidth=3*s; c.lineCap='round';
+  c.beginPath(); c.moveTo(-5*s,12*s); c.lineTo(-5*s+step,18*s); c.stroke();
+  c.beginPath(); c.moveTo(5*s,12*s); c.lineTo(5*s-step,18*s); c.stroke();
+  // body
+  c.fillStyle=col.body; c.strokeStyle='#0b111a'; c.lineWidth=2;
+  rr(c,-13*s,-12*s,26*s,26*s,10*s); c.fill(); c.stroke();
+  // scarf for fast
+  if(t.kind==='fast'){
+    c.fillStyle=col.trim; c.beginPath(); c.moveTo(8*s,-6*s); c.quadraticCurveTo(26*s,-14*s+Math.sin(t.t*8)*3,30*s,-4*s); c.quadraticCurveTo(21*s,-7*s,10*s,1*s); c.closePath(); c.fill();
+  }
+  // head
+  c.fillStyle='#f2d6b8'; c.beginPath(); c.arc(0,-18*s,10*s,0,6.28); c.fill(); c.stroke();
+  // mask band
+  c.fillStyle='#141c29'; rr(c,-10*s,-23*s,20*s,8*s,3*s); c.fill();
+  // eyes
+  c.fillStyle='#fff'; [-3.5*s,3.5*s].forEach(function(ex){ c.beginPath(); c.arc(ex,-19*s,2*s,0,6.28); c.fill(); });
+  c.fillStyle='#191714'; [-3.5*s,3.5*s].forEach(function(ex,idx){ c.beginPath(); c.arc(ex-0.6*s,-19*s+Math.sin(t.t*3+idx)*0.5,1*s,0,6.28); c.fill(); });
+  // crate on tank
+  if(t.kind==='tank'){
+    fillRR(c,-10*s,2*s,20*s,14*s,3,'#8a6a3c','#0b111a',1.5);
+    c.strokeStyle='#5e4525'; c.lineWidth=1.2; c.beginPath(); c.moveTo(-10*s,9*s); c.lineTo(10*s,9*s); c.stroke();
+  }
+  // hp pips
+  if(t.maxHp>1){
+    for(let i=0;i<t.maxHp;i++){
+      c.fillStyle=i<t.hp?'#ffc83d':'#3a2b2b';
+      c.beginPath(); c.arc((-t.maxHp+1)*4*s+i*8*s,-40*s,2.6*s,0,6.28); c.fill();
+    }
+  }
+  if(t.flash>0){
+    c.globalAlpha=t.flash*0.7; c.fillStyle='#fff';
+    c.beginPath(); c.arc(0,-8*s,24*s,0,6.28); c.fill(); c.globalAlpha=1;
+  }
+  c.restore();
+}
+
+function drawBoss(c,time){
+  const bp=bossPos();
+  const bob=Math.sin(time*3)*2.5;
+  c.save(); c.translate(bp.x,bp.y+bob);
+  // flame aura
+  for(let i=0;i<9;i++){
+    const a=time*2.2+i*0.7, r=40+Math.sin(time*5+i)*10;
+    const fx=Math.cos(a)*r, fy=Math.sin(a)*r*0.75+4;
+    c.globalAlpha=0.16+0.08*Math.sin(time*7+i);
+    c.fillStyle=i%2?'#ff5a36':'#ffc83d';
+    c.beginPath(); c.arc(fx,fy,10+Math.sin(time*6+i*2)*4,0,6.28); c.fill();
+  }
+  c.globalAlpha=1;
+  // shadow
+  c.fillStyle='rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(0,36,30,8,0,0,6.28); c.fill();
+  // kasaya body
+  c.fillStyle='#8f1d1d'; c.strokeStyle='#2a0a0a'; c.lineWidth=2.5;
+  c.beginPath(); c.moveTo(-24,34); c.quadraticCurveTo(-30,2,-14,-10); c.lineTo(14,-10); c.quadraticCurveTo(30,2,24,34); c.closePath(); c.fill(); c.stroke();
+  // kasaya fold gold
+  c.strokeStyle='#e8a33a'; c.lineWidth=2.2; c.beginPath(); c.moveTo(-18,30); c.quadraticCurveTo(-4,10,8,-8); c.stroke();
+  c.strokeStyle='#c9402a'; c.lineWidth=1.5; c.beginPath(); c.moveTo(16,28); c.quadraticCurveTo(8,8,0,-8); c.stroke();
+  // flame blade in hand
+  const wob=Math.sin(time*8)*3;
+  c.save(); c.translate(28,-2); c.rotate(0.35);
+  c.fillStyle='#ff5a36'; c.beginPath(); c.moveTo(0,0); c.quadraticCurveTo(26,-6+wob,46,-20); c.quadraticCurveTo(24,4,2,10); c.closePath(); c.fill();
+  c.fillStyle='#ffc83d'; c.beginPath(); c.moveTo(4,3); c.quadraticCurveTo(24,-4+wob,38,-15); c.quadraticCurveTo(22,2,6,7); c.closePath(); c.fill();
+  c.restore();
+  // head
+  c.fillStyle='#f0cfae'; c.strokeStyle='#2a0a0a'; c.lineWidth=2; c.beginPath(); c.arc(0,-24,14,0,6.28); c.fill(); c.stroke();
+  // brows
+  c.strokeStyle='#3b3330'; c.lineWidth=2.6; c.lineCap='round';
+  c.beginPath(); c.moveTo(-11,-29); c.quadraticCurveTo(-6,-33,-1,-28); c.stroke();
+  c.beginPath(); c.moveTo(1,-28); c.quadraticCurveTo(6,-33,11,-29); c.stroke();
+  // eyes
+  c.fillStyle='#191714'; [-5.5,5.5].forEach(function(ex){ c.beginPath(); c.arc(ex,-25,1.9,0,6.28); c.fill(); });
+  // 眉心朱砂
+  c.fillStyle='#c21f1f'; c.beginPath(); c.arc(0,-22,2.1,0,6.28); c.fill();
+  // mouth
+  c.strokeStyle='#5a2a1a'; c.lineWidth=1.8; c.beginPath(); c.moveTo(-5,-17); c.quadraticCurveTo(0,-14,5,-17); c.stroke();
+  // crown hat (高冠)
+  c.fillStyle='#c21f1f'; c.strokeStyle='#2a0a0a'; c.lineWidth=2;
+  c.beginPath(); c.moveTo(-14,-36); c.lineTo(14,-36); c.lineTo(10,-62); c.lineTo(-10,-62); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle='#ffc83d'; c.fillRect(-15,-40,30,6);
+  c.fillStyle='#ffe07a'; c.beginPath(); c.arc(0,-58,3.2,0,6.28); c.fill();
+  c.strokeStyle='#ffc83d'; c.lineWidth=1.6; c.beginPath(); c.moveTo(-8,-62); c.lineTo(-14,-70); c.moveTo(8,-62); c.lineTo(14,-70); c.stroke();
+  if(G&&G.bossFlash>0){
+    c.globalAlpha=G.bossFlash*0.75; c.fillStyle='#fff'; c.beginPath(); c.arc(0,-14,46,0,6.28); c.fill(); c.globalAlpha=1;
+  }
+  c.restore();
+}
+
+function drawEffects(c){
+  for(const e of G.effects){
+    const k=e.t/e.life;
+    c.save(); c.translate(e.x,e.y);
+    if(e.type==='hit'||e.type==='ko'){
+      const rad=14+k*(e.type==='ko'?40:26);
+      c.globalAlpha=1-k; c.strokeStyle=e.color; c.lineWidth=e.type==='ko'?4:3;
+      c.beginPath(); c.arc(0,0,rad,0,6.28); c.stroke();
+      // broom swipe arc
+      c.lineWidth=3; c.beginPath(); c.arc(0,0,rad*0.72,-0.9+k*0.8,-0.1+k*0.8); c.stroke();
+      for(let i=0;i<(e.type==='ko'?8:5);i++){
+        const a=e.seed+i*6.28/(e.type==='ko'?8:5);
+        c.beginPath(); c.moveTo(Math.cos(a)*rad*0.5,Math.sin(a)*rad*0.5);
+        c.lineTo(Math.cos(a)*rad*(0.9+k*0.4),Math.sin(a)*rad*(0.9+k*0.4)); c.stroke();
+      }
+    } else if(e.type==='miss'){
+      c.globalAlpha=(1-k)*0.7; c.strokeStyle=e.color; c.lineWidth=2;
+      c.beginPath(); c.arc(0,0,8+k*18,0,6.28); c.stroke();
+    }
+    c.restore();
+  }
+  for(const p of G.popups){
+    const k=p.t/p.life;
+    c.save(); c.globalAlpha=Math.max(0,1-k*k); c.fillStyle=p.color;
+    c.font='900 '+p.size+'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    c.textAlign='center'; c.textBaseline='middle';
+    c.lineWidth=3.5; c.strokeStyle='rgba(10,14,22,.85)'; c.strokeText(p.text,p.x,p.y);
+    c.fillText(p.text,p.x,p.y);
+    c.restore();
+  }
+}
+
+function render(){
+  const t=G?G.timeNow:0;
+  ctx.save();
+  if(G&&G.shake>0){
+    ctx.translate((Math.random()-0.5)*G.shake,(Math.random()-0.5)*G.shake);
+  }
+  drawBackground(ctx,t);
+  // lane labels hint at edges (subtle)
+  drawMonk(ctx,36,LANE_Y[4]+4,t);
+  if(G){
+    const sorted=G.thieves.slice().sort(function(a,b){return a.y-b.y;});
+    for(const th of sorted) drawThief(ctx,th,t);
+    if(G.bossActive) drawBoss(ctx,t);
+    drawEffects(ctx);
+  } else {
+    // idle decorative silhouette
+  }
+  ctx.restore();
+}
+
+function loop(ts){
+  raf=requestAnimationFrame(loop);
+  if(!last) last=ts;
+  let dt=(ts-last)/1000; last=ts;
+  if(dt>0.05) dt=0.05;
+  update(dt);
+  render();
+}
+
+/* ---------------- share card ---------------- */
+function wrapText(c,text,x,y,maxW,lh){
+  let line='',yy=y;
+  for(const ch of text){
+    if(c.measureText(line+ch).width>maxW){ c.fillText(line,x,yy); line=ch; yy+=lh; }
+    else line+=ch;
+  }
+  if(line) c.fillText(line,x,yy);
+  return yy;
+}
+
+function drawCard(res){
+  const CW=720,CH=1080;
+  const cc=document.createElement('canvas'); cc.width=CW; cc.height=CH;
+  const c=cc.getContext('2d');
+  c.fillStyle='#f3eddf'; c.fillRect(0,0,CW,CH);
+  c.fillStyle='rgba(25,23,20,.13)';
+  for(let y=10;y<CH;y+=18) for(let x=10;x<CW;x+=18){ c.beginPath(); c.arc(x,y,1.4,0,6.28); c.fill(); }
+  // frame
+  c.strokeStyle='#191714'; c.lineWidth=6; c.strokeRect(26,26,CW-52,CH-52);
+  c.strokeStyle='rgba(25,23,20,.25)'; c.lineWidth=2; c.strokeRect(38,38,CW-76,CH-76);
+  // header
+  fillRR(c,56,56,64,64,18,'#ff5a36','#191714',4);
+  c.fillStyle='#fff'; c.font='900 36px "PingFang SC","Microsoft YaHei",sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('禅',88,90);
+  c.textAlign='left'; c.fillStyle='#191714'; c.font='900 30px "PingFang SC","Microsoft YaHei",sans-serif'; c.fillText('藏经阁守夜',136,82);
+  c.fillStyle='#6e675b'; c.font='700 19px "PingFang SC","Microsoft YaHei",sans-serif'; c.fillText('扫地僧 · 60 秒守经',136,112);
+  // score hero
+  c.textBaseline='alphabetic';
+  c.textAlign='left'; c.fillStyle='#ff5a36'; c.font='900 22px "PingFang SC","Microsoft YaHei",sans-serif'; c.fillText('本局总分',56,174);
+  const sstr=String(res.score);
+  c.fillStyle='#191714'; c.font='900 '+(sstr.length>=4?112:150)+'px -apple-system,"PingFang SC",sans-serif'; c.fillText(sstr,52,310);
+  c.fillStyle='#6e675b'; c.font='800 26px "PingFang SC","Microsoft YaHei",sans-serif'; c.fillText('分',540,306);
+  // rank pill
+  const rw=Math.min(600,Math.max(320,res.rank.name.length*48+80));
+  fillRR(c,56,342,rw,72,20,res.rank.color,'#191714',4);
+  c.fillStyle='#191714'; c.font='900 40px "PingFang SC","Microsoft YaHei",sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(res.rank.name,56+rw/2,380);
+  c.textBaseline='alphabetic';
+  // stats
+  const sx=56,sy=446,sw=608,sh=138;
+  fillRR(c,sx,sy,sw,sh,22,'#fffbf1','#191714',4);
+  const stats=[['护住经书',res.books+' / 3'],['最高连击',String(res.maxCombo)],['击退偷经贼',String(res.defeated)],['国师',res.bossDefeated?'已击退':(res.bossEscaped?'抢经而逃':'未至')]];
+  stats.forEach(function(st,i){
+    const bx=sx+22+i*146;
+    if(i>0){ c.strokeStyle='rgba(25,23,20,.18)'; c.lineWidth=2; c.beginPath(); c.moveTo(bx-12,sy+26); c.lineTo(bx-12,sy+sh-26); c.stroke(); }
+    c.textAlign='center'; c.fillStyle='#191714'; c.font='900 36px "PingFang SC","Microsoft YaHei",sans-serif'; c.fillText(st[1],bx+58,sy+62);
+    c.fillStyle='#6e675b'; c.font='800 18px "PingFang SC","Microsoft YaHei",sans-serif'; c.fillText(st[0],bx+58,sy+102);
+  });
+  // illustration panel
+  const px=56,py=616,pw=608,ph=262;
+  fillRR(c,px,py,pw,ph,24,'#10202f','#191714',4);
+  c.save(); c.beginPath(); rr(c,px,py,pw,ph,24); c.clip();
+  // moon & glow
+  const lg=c.createRadialGradient(px+470,py+70,10,px+470,py+70,220);
+  lg.addColorStop(0,'rgba(255,176,64,.4)'); lg.addColorStop(1,'rgba(255,176,64,0)');
+  c.fillStyle=lg; c.fillRect(px,py,pw,ph);
+  c.fillStyle='#1c2c3f'; for(let i=0;i<5;i++) c.fillRect(px,py+40+i*44,pw,2);
+  // shelf mini
+  c.fillStyle='#2d2018'; c.fillRect(px,py,86,ph);
+  const bookCols=['#ff5a36','#ffc83d','#2947ff','#17a398','#c9f24d','#7a5cff'];
+  for(let r=0;r<4;r++){ for(let k=0;k<5;k++){ if((r*3+k)%4===3) continue; c.fillStyle=bookCols[(r+k)%bookCols.length]; c.fillRect(px+8+k*14,py+18+r*62+ (k%2)*6,10,42); } c.fillStyle='#4a3627'; c.fillRect(px+4,py+56+r*62,74,5); }
+  // big sweeping monk in card
+  c.save(); c.translate(px+170,py+188); c.scale(3.1,3.1);
+  c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(0,16,20,6,0,0,6.28); c.fill();
+  c.fillStyle='#8d8577'; c.beginPath(); c.moveTo(-16,16); c.quadraticCurveTo(-18,-8,-8,-14); c.lineTo(8,-14); c.quadraticCurveTo(18,-8,16,16); c.closePath(); c.fill();
+  c.fillStyle='#f2d6b8'; c.beginPath(); c.arc(0,-24,11,0,6.28); c.fill();
+  c.strokeStyle='#191714'; c.lineWidth=1.2; c.beginPath(); c.arc(0,-24,11,0,6.28); c.stroke();
+  c.strokeStyle='#f6f3ec'; c.lineWidth=2.2; c.lineCap='round';
+  c.beginPath(); c.moveTo(-8,-26); c.quadraticCurveTo(-4,-29,-1,-26); c.stroke();
+  c.beginPath(); c.moveTo(1,-26); c.quadraticCurveTo(4,-29,8,-26); c.stroke();
+  c.fillStyle='#191714'; [-4,4].forEach(function(ex){c.beginPath();c.arc(ex,-23,1.3,0,6.28);c.fill();});
+  c.fillStyle='#f6f3ec'; c.beginPath(); c.moveTo(-6,-17); c.quadraticCurveTo(0,-9,6,-17); c.quadraticCurveTo(0,-15,-6,-17); c.fill();
+  c.save(); c.translate(16,4); c.rotate(-0.72);
+  c.strokeStyle='#b98544'; c.lineWidth=3; c.beginPath(); c.moveTo(0,10); c.lineTo(0,-34); c.stroke();
+  c.fillStyle='#d9b36a'; c.beginPath(); c.moveTo(-8,-34); c.lineTo(8,-34); c.lineTo(11,-52); c.lineTo(-11,-52); c.closePath(); c.fill();
+  c.restore();
+  // golden sweep arc
+  c.strokeStyle='rgba(255,200,61,.85)'; c.lineWidth=2.6; c.beginPath(); c.arc(0,-6,42,-1.6,-0.1); c.stroke();
+  c.restore();
+  // small boss peeking right
+  c.save(); c.translate(px+470,py+150); c.scale(1.55,1.55);
+  c.fillStyle='#8f1d1d'; c.beginPath(); c.moveTo(-20,30); c.quadraticCurveTo(-24,0,-10,-10); c.lineTo(10,-10); c.quadraticCurveTo(24,0,20,30); c.closePath(); c.fill();
+  c.fillStyle='#f0cfae'; c.beginPath(); c.arc(0,-22,12,0,6.28); c.fill();
+  c.fillStyle='#c21f1f'; c.beginPath(); c.moveTo(-12,-32); c.lineTo(12,-32); c.lineTo(8,-54); c.lineTo(-8,-54); c.closePath(); c.fill();
+  c.fillStyle='#ffc83d'; c.fillRect(-13,-36,26,5);
+  c.fillStyle='#191714'; [-4.5,4.5].forEach(function(ex){c.beginPath();c.arc(ex,-22,1.6,0,6.28);c.fill();});
+  c.fillStyle='#c21f1f'; c.beginPath(); c.arc(0,-20,1.8,0,6.28); c.fill();
+  c.restore();
+  // speech bubble
+  fillRR(c,px+330,py+30,220,54,16,'#fffbf1','#191714',3);
+  c.fillStyle='#191714'; c.font='900 22px "PingFang SC","Microsoft YaHei",sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(res.bossDefeated?'一帚定乾坤！':'藏经阁，不可夜闯',px+440,py+57); c.textBaseline='alphabetic';
+  c.restore();
+  // note
+  c.textAlign='left'; c.fillStyle='#2c2822'; c.font='700 24px "PingFang SC","Microsoft YaHei",sans-serif';
+  wrapText(c,'「'+res.rank.sub+'」—— 夜半藏经阁，一把扫帚，六十秒。',56,922,608,36);
+  // footer
+  c.strokeStyle='rgba(25,23,20,.25)'; c.lineWidth=2; c.beginPath(); c.moveTo(56,984); c.lineTo(664,984); c.stroke();
+  c.fillStyle='#ff5a36'; c.font='900 22px "PingFang SC","Microsoft YaHei",sans-serif'; c.textAlign='left'; c.fillText('抖音小站 · 藏经阁守夜',56,1022);
+  c.fillStyle='#6e675b'; c.font='700 17px "PingFang SC","Microsoft YaHei",sans-serif'; c.textAlign='right'; c.fillText('来试试你能守住几卷经？',664,1021);
+  return cc;
+}
+
+/* ---------------- events ---------------- */
+function startGame(){
+  intro.classList.add('hidden'); result.classList.add('hidden');
+  document.getElementById('cardmodal').classList.remove('on');
+  newGame(); updateHud();
+  last=0;
+  if(!raf) raf=requestAnimationFrame(loop);
+  setMsg('香火将尽，守住藏经阁！',1.4);
+  beep(330,0.12,'triangle',0.04);
+}
+function pointerToCanvas(e){
+  const r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};
+}
+cv.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  const p=pointerToCanvas(e);
+  onTap(p.x,p.y);
+},{passive:false});
+cv.addEventListener('contextmenu',function(e){e.preventDefault();});
+
+$('btn-start').addEventListener('click',startGame);
+$('btn-again').addEventListener('click',startGame);
+$('btn-card').addEventListener('click',function(){
+  if(!lastResult) return;
+  const cc=drawCard(lastResult);
+  cardURL=cc.toDataURL('image/png');
+  $('cardimg').src=cardURL;
+  document.getElementById('cardmodal').classList.add('on');
+});
+$('btn-closecard').addEventListener('click',function(){ document.getElementById('cardmodal').classList.remove('on'); });
+$('btn-save').addEventListener('click',function(){
+  if(!cardURL) return;
+  const a=document.createElement('a'); a.href=cardURL; a.download='藏经阁守夜-成绩卡.png';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+window.addEventListener('resize',resize);
+
+// boot
+resize();
+G=newGame(); G.running=false; // idle scene behind intro
+$('best-intro').textContent=String(bestScore());
+updateHud();
+raf=requestAnimationFrame(loop);
+
+// test/debug hook (no effect on normal play)
+window.__sweeper={
+  start:startGame,
+  state:function(){ return G; },
+  tap:function(x,y){ onTap(x,y); },
+  end:function(reason){ endGame(reason||'time'); },
+  spawnBoss:function(){ if(G&&!G.bossActive){ spawnBoss(); } },
+  card:function(){ return lastResult?drawCard(lastResult).toDataURL('image/png'):''; },
+  bossPos:bossPos,
+  laneY:LANE_Y.slice()
+};
+})();
+</script>
+</body>
+</html>
